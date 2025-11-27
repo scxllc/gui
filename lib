@@ -1,4 +1,6 @@
 -- credits to whoever made all tihs they're so tuff
+
+
 --[[
 
 v1 x11 ui lib
@@ -33,7 +35,7 @@ local function getPing(raw)
     return ("Ping: %sms"):format(math.floor(ping))
 end
 
-local UILib = require('  ') -- import however you prefer!
+local UILib = require('workspace/x11-colorpicker.lua') -- import however you prefer!
 local myGui = UILib.new('chatgpthaxx', Vector2.new(320, 380), {getPing})
 
 local visualsTab = myGui:Tab('Visuals')
@@ -267,7 +269,7 @@ function UILib.new(name, size, watermarkActivity)
     self._watermark_activity = watermarkActivity
     self.x = 20
     self.y = 60
-    self.w = size and size.x or 325
+    self.w = size and size.x or 300
     self.h = size and size.y or 400
 
     -- theme
@@ -757,27 +759,6 @@ function UILib:Button(tabName, sectionName, label, callback)
     })
 end
 
--- label: simple non-interactive text (supports wrapping across multiple lines)
-function UILib:Label(tabName, sectionName, text)
-    local line1 = Drawing.new('Text')
-    line1.Color = self._color_text
-    line1.Outline = true
-    line1.Text = ''
-
-    local line2 = Drawing.new('Text')
-    line2.Color = self._color_text
-    line2.Outline = true
-    line2.Text = ''
-
-    local line3 = Drawing.new('Text')
-    line3.Color = self._color_text
-    line3.Outline = true
-    line3.Text = ''
-
-    -- store up to 3 lines per label; if text is longer it will be truncated with ...
-    self:_AddToSection(tabName, sectionName, 'label', text, nil, { line1, line2, line3 }, { ['maxLines'] = 3 })
-end
-
 function UILib:Keybind(tabName, sectionName, label, defaultValue, callback, mode)
     local text = Drawing.new('Text')
     text.Color = self._color_text
@@ -880,51 +861,6 @@ function UILib:CreateSettingsTab(customName)
     end)
 
     return menuTab, menuSettings, menuTheme
-end
-
--- Build a single 'teleports' tab populated with buttons for each location in the provided table
-function UILib:BuildTeleports(locations)
-    -- remove any existing tab drawings
-    for _, tab in pairs(self._tree['_tabs']) do
-        if tab._drawings then
-            destroyAllDrawings(tab._drawings)
-        end
-        for _, section in pairs(tab._sections or {}) do
-            if section._drawings then
-                destroyAllDrawings(section._drawings)
-            end
-            for _, item in pairs(section._items or {}) do
-                if item._drawings then
-                    destroyAllDrawings(item._drawings)
-                end
-            end
-        end
-    end
-
-    -- reset tabs data
-    self._tree['_tabs'] = {}
-
-    -- create a single tab and section
-    local tabName = self:Tab('teleports')
-    local sectionName = self:Section(tabName, 'Teleports')
-
-    -- iterate locations table and create a button for each entry
-    for label, pos in pairs(locations or {}) do
-        -- ensure the value looks like a Vector3
-        if type(label) == 'string' and typeof(pos) == 'Vector3' then
-            local locationLabel = tostring(label)
-            local targetPos = pos
-            self:Button(tabName, sectionName, locationLabel, function()
-                local player = game:GetService('Players').LocalPlayer
-                if not player then return end
-                local char = player.Character or player.CharacterAdded:Wait()
-                local hrp = char:FindFirstChild('HumanoidRootPart') or char:WaitForChild('HumanoidRootPart')
-                if hrp then
-                    hrp.CFrame = CFrame.new(targetPos)
-                end
-            end)
-        end
-    end
 end
 
 function UILib:Step()
@@ -1068,8 +1004,8 @@ function UILib:Step()
             local step = 1 - (i - 1) / (self._gradient_detail - 1)
             segment.Size = Vector2.new(palleteSize * step, palleteSize)
             segment.Position = palletePosition
-            local h = 1 - clamp((self._active_colorpicker['_slider_y']) / palleteSize, 0, 1)
-            segment.Color = Color3.fromRGB(unpack(color3fromHSV(h, step, 1)))
+            local h = clamp((self._active_colorpicker['_slider_y']) / palleteSize, 0, 1)
+            segment.Color = Color3.fromHSV(h, step, 1)
             segment.Transparency = baseOpacity
             segment.Visible = childrenVisible
         end
@@ -1091,7 +1027,7 @@ function UILib:Step()
             local step = 1 - (i - 1) / self._gradient_detail
             segment.Size = Vector2.new(hueSliderWidth, palleteSize * step)
             segment.Position = hueSliderPos
-            segment.Color = Color3.fromRGB(unpack(color3fromHSV(step, 1, 1)))
+            segment.Color = Color3.fromHSV(step, 1, 1)
             segment.Transparency = baseOpacity
             segment.Visible = childrenVisible
         end
@@ -1120,7 +1056,7 @@ function UILib:Step()
         )
         local relSliderPos = clamp((self._active_colorpicker['_slider_y']) / palleteSize, 0, 1)
 
-        local h = 1 - relSliderPos
+        local h = relSliderPos
         local s = relPalletePos.x
         local v = 1 - relPalletePos.y
         local newColor = color3fromHSV(h, s, v)
@@ -1383,14 +1319,7 @@ function UILib:Step()
                 local sectionY = self._padding * 2
                 local opposite = (sectionIndex+1) % 2
 
-                -- if the tab only has one section, give it the full width
-                local numSectionsInTab = #tab._sections
-                local sectionW
-                if numSectionsInTab == 1 then
-                    sectionW = self.w - self._padding * 3
-                else
-                    sectionW = self.w / 2 - self._padding * 1.5
-                end
+                local sectionW = self.w / 2 - self._padding * 1.5
                 local sectionPos = Vector2.new(
                     self.x + self._padding + self._padding * opposite + sectionW * opposite,
                     self.y + self._title_h + self._tab_h + self._padding * 2 + (opposite==1 and totalSectionH_0 or totalSectionH_1)
@@ -1638,59 +1567,6 @@ function UILib:Step()
                         end
 
                         sectionY = sectionY + 22 + buttonTextH
-                    elseif itemType == 'label' then
-                        -- non-interactive wrapped text label
-                        local labelDraws = itemDraws
-                        local rawText = itemValue or ''
-
-                        local availableW = sectionW - self._padding * 4
-                        local maxChars = math.max(1, math.floor(availableW / ESP_FONTSIZE))
-
-                        -- simple word-wrap
-                        local words = {}
-                        for w in rawText:gmatch('%S+') do table.insert(words, w) end
-                        local lines = {}
-                        local cur = ''
-                        for _, w in ipairs(words) do
-                            if #cur == 0 then
-                                if #w <= maxChars then cur = w else
-                                    -- word longer than maxChars: hard break
-                                    cur = w:sub(1, maxChars)
-                                end
-                            else
-                                if #cur + 1 + #w <= maxChars then
-                                    cur = cur .. ' ' .. w
-                                else
-                                    table.insert(lines, cur)
-                                    cur = w
-                                end
-                            end
-                        end
-                        if #cur > 0 then table.insert(lines, cur) end
-
-                        local maxLines = sectionItem.maxLines or 3
-                        if #lines > maxLines then
-                            -- combine overflow into last line with ellipsis
-                            local visible = {}
-                            for i = 1, maxLines do visible[i] = lines[i] or '' end
-                            local rest = table.concat({unpack(lines, maxLines)}, ' ')
-                            visible[maxLines] = visible[maxLines] .. ' ' .. (rest ~= '' and '...' or '')
-                            lines = visible
-                        end
-
-                        for li = 1, 3 do
-                            local draw = labelDraws[li]
-                            if draw then
-                                local lineText = lines[li] or ''
-                                draw.Position = itemPosition + Vector2.new(0, (li-1) * ESP_FONTSIZE)
-                                draw.Text = lineText
-                                draw.Transparency = baseOpacity
-                                draw.Visible = childrenVisible and lineText ~= ''
-                                draw.Color = self._color_text
-                            end
-                        end
-
-                        sectionY = sectionY + (#lines * ESP_FONTSIZE) + 6
                     elseif itemType == 'colorpicker' then
                         local colorpickerOutline = itemDraws[1]
                         local colorpickerFill = itemDraws[2]
@@ -1834,15 +1710,6 @@ function UILib:Step()
 
                 sectionBackdrop.Visible = false
 
-                -- if this tab only has one section, ensure it stretches down to fill the menu
-                local numSectionsInTab = #tab._sections
-                if numSectionsInTab == 1 then
-                    local availableHeight = math.max(0, self.h - self._title_h - self._tab_h - self._padding * 4)
-                    if sectionY < availableHeight then
-                        sectionY = availableHeight
-                    end
-                end
-
                 sectionY = sectionY + self._padding
                 if opposite == 1 then
                     totalSectionH_0 = totalSectionH_0 + sectionY
@@ -1902,62 +1769,6 @@ function UILib:Destroy()
 
     self._tree = nil
     setrobloxinput(true)
-end
-
--- Utility: build a single "teleports" tab with a button for each location
--- locations: table where keys are labels and values are Vector3 positions
-function UILib:BuildTeleports(locations)
-    -- remove existing tabs and their drawings
-    for _, tab in pairs(self._tree['_tabs']) do
-        if tab['_drawings'] then
-            destroyAllDrawings(tab['_drawings'])
-        end
-
-        if tab._sections then
-            for _, section in pairs(tab._sections) do
-                if section['_drawings'] then
-                    destroyAllDrawings(section['_drawings'])
-                end
-
-                if section._items then
-                    for _, item in pairs(section._items) do
-                        if item['_drawings'] then
-                            destroyAllDrawings(item['_drawings'])
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    -- clear tab list
-    self._tree['_tabs'] = {}
-
-    -- create teleports tab and a single section
-    local t = self:Tab('teleports')
-    local s = self:Section(t, 'Teleports')
-
-    -- iterate locations table and add a button per entry
-    for label, pos in pairs(locations or {}) do
-        -- ensure pos looks like a Vector3
-        if type(pos) == 'userdata' or (type(pos) == 'table' and pos.x and pos.y and pos.z) then
-            self:Button(t, s, tostring(label), function()
-                local pl = game:GetService('Players').LocalPlayer
-                local char = pl and pl.Character
-                if not char then
-                    char = pl and pl.CharacterAdded and pl.CharacterAdded:Wait()
-                end
-
-                if char then
-                    local hrp = char:FindFirstChild('HumanoidRootPart') or char:FindFirstChild('Humanoid') and char:FindFirstChild('Humanoid').RootPart
-                    if hrp then
-                        -- set CFrame to avoid stuck-in-geometry issues
-                        hrp.CFrame = CFrame.new(pos)
-                    end
-                end
-            end)
-        end
-    end
 end
 
 return UILib
